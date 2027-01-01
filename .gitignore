@@ -1,0 +1,7 @@
+*.backup.json
+life-ledger-*.json
+life-ledger-*.md
+.env
+.env.*
+node_modules/
+backups/
