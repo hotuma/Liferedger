@@ -1,6 +1,7 @@
 """Read-only Markdown inventory. Outputs JSON to stdout; never modifies vault."""
 import argparse, datetime, hashlib, json, re
 from pathlib import Path
+from obsidian_formats import date_candidate, note_shape
 
 def inspect(root):
     for p in sorted(root.rglob("*.md")):
@@ -13,16 +14,13 @@ def inspect(root):
         except (OSError, UnicodeError) as e:
             yield {"path":rel.as_posix(),"error":type(e).__name__}
             continue
-        match=re.search(r"(?<!\d)(\d{4})[-_](\d{2})[-_](\d{2})(?!\d)",p.stem)
-        date=None
-        if match:
-            try: date=datetime.date(*map(int,match.groups())).isoformat()
-            except ValueError: pass
+        date=date_candidate(p.name)
+        shape=note_shape(body)
         tasks=[]
         for n,line in enumerate(body.splitlines(),1):
             m=re.match(r"^\s*[-*+]\s+\[([ xX])\]\s+(.*)$",line)
             if m: tasks.append({"line":n,"completed":m[1].lower()=="x"})
-        yield {"path":rel.as_posix(),"sha256":hashlib.sha256(raw).hexdigest(),"date_candidate":date,"lines":len(body.splitlines()),"tasks":tasks}
+        yield {"path":rel.as_posix(),"sha256":hashlib.sha256(raw).hexdigest(),"date_candidate":date,"lines":len(body.splitlines()),"tasks":tasks, **shape}
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
