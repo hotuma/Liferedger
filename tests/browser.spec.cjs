@@ -85,3 +85,26 @@ test('rescue export retains working and indexed snapshots when legacy read fails
  expect(JSON.parse(rescue.indexed).logs[0].text).toBe('Synthetic rescue record');
  expect(JSON.parse(rescue.working).logs[0].text).toBe('Synthetic rescue record');
 });
+
+test('explicit rescue recovery preserves pre-recovery snapshot',async({page})=>{
+ await page.goto(url);
+ await page.locator('#draft').fill('Synthetic original');
+ await page.locator('[data-a="save"]').click();
+ await expect(page.getByText('記録しました',{exact:true})).toBeVisible();
+ await page.locator('[data-a="settings"]').click();
+ const downloading=page.waitForEvent('download');
+ await page.locator('[data-a="rescue"]').click();
+ const bundle=JSON.parse(require('node:fs').readFileSync(await (await downloading).path(),'utf8'));
+ const selected=JSON.parse(bundle.indexed);
+ selected.logs[0].text='Synthetic recovered';
+ bundle.indexed=JSON.stringify(selected);
+ await page.locator('#rescue-choice').selectOption('indexed');
+ page.once('dialog',d=>d.accept());
+ await page.locator('#rescue-restore').setInputFiles({name:'rescue.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+ await expect(page.getByText('救出データを復旧しました',{exact:true})).toBeVisible();
+ const before=await page.evaluate(()=>new Promise((resolve,reject)=>{const q=indexedDB.open('life-ledger',1);q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result;const g=db.transaction('state').objectStore('state').get('before-recovery');g.onsuccess=()=>{resolve(JSON.parse(g.result));db.close()};g.onerror=()=>reject(g.error)}}));
+ expect(JSON.parse(before.indexed).logs[0].text).toBe('Synthetic original');
+ await page.reload();
+ await page.locator('[data-a="review"]').click();
+ await expect(page.getByText('Synthetic recovered',{exact:true})).toBeVisible();
+});
