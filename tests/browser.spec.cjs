@@ -30,3 +30,40 @@ test('migrate an existing legacy record without deleting its source',async({page
  expect(result.indexed).toBe(result.legacy);
  expect(JSON.parse(result.indexed).logs[0].id).toBe('legacy');
 });
+
+test('backup export and restore round trip',async({page})=>{
+ await page.goto(url);
+ await page.locator('#draft').fill('Synthetic backup record');
+ await page.locator('[data-a="save"]').click();
+ await expect(page.getByText('記録しました',{exact:true})).toBeVisible();
+ await page.locator('[data-a="settings"]').click();
+ const downloading=page.waitForEvent('download');
+ await page.locator('[data-a="export"]').click();
+ const download=await downloading;
+ const file=await download.path();
+ const backup=JSON.parse(require('node:fs').readFileSync(file,'utf8'));
+ expect(backup.logs[0].text).toBe('Synthetic backup record');
+ await page.locator('[data-a="record"]').click();
+ await page.locator('#draft').fill('Synthetic second record');
+ await page.locator('[data-a="save"]').click();
+ await expect(page.getByText('2 件',{exact:true})).toBeVisible();
+ await page.locator('[data-a="settings"]').click();
+ page.once('dialog',d=>d.accept());
+ await page.locator('#restore').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+ await expect(page.getByText('復元しました',{exact:true})).toBeVisible();
+ await page.reload();
+ await page.locator('[data-a="record"]').click();
+ await expect(page.getByText('1 件',{exact:true})).toBeVisible();
+});
+test('invalid restore preserves current records',async({page})=>{
+ await page.goto(url);
+ await page.locator('#draft').fill('Synthetic protected record');
+ await page.locator('[data-a="save"]').click();
+ await expect(page.getByText('記録しました',{exact:true})).toBeVisible();
+ await page.locator('[data-a="settings"]').click();
+ await page.locator('#restore').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{}')});
+ await expect(page.getByText(/復元できませんでした/)).toBeVisible();
+ await page.reload();
+ await page.locator('[data-a="record"]').click();
+ await expect(page.getByText('1 件',{exact:true})).toBeVisible();
+});
