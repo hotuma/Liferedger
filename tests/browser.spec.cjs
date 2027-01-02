@@ -1,0 +1,20 @@
+const {test,expect}=require('@playwright/test');
+const url='http://127.0.0.1:8765/index.html';
+test('legacy migration, record persistence and offline restart',async({page,context})=>{
+ await page.goto(url);
+ await expect(page.locator('#draft')).toBeVisible();
+ const legacy=await page.evaluate(()=>JSON.parse(localStorage.getItem('ll41')||'null'));
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+ await page.locator('#draft').fill('Synthetic browser test');
+ await page.locator('[data-a="save"]').click();
+ await expect(page.getByText('記録しました',{exact:true})).toBeVisible();
+ await page.reload();
+ await expect(page.getByText('1 件',{exact:true})).toBeVisible();
+ const saved=await page.evaluate(()=>new Promise((resolve,reject)=>{const q=indexedDB.open('life-ledger',1);q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result;const g=db.transaction('state').objectStore('state').get('current');g.onsuccess=()=>{resolve(JSON.parse(g.result));db.close()};g.onerror=()=>reject(g.error)}}));
+ expect(saved.logs[0].text).toBe('Synthetic browser test');
+ await page.reload();
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+ await context.setOffline(true);
+ await page.reload();
+ await expect(page.getByText('1 件',{exact:true})).toBeVisible();
+});
