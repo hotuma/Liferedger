@@ -67,3 +67,21 @@ test('invalid restore preserves current records',async({page})=>{
  await page.locator('[data-a="record"]').click();
  await expect(page.getByText('1 件',{exact:true})).toBeVisible();
 });
+
+test('rescue export retains working and indexed snapshots when legacy read fails',async({page})=>{
+ await page.goto(url);
+ await page.locator('#draft').fill('Synthetic rescue record');
+ await page.locator('[data-a="save"]').click();
+ await expect(page.getByText('記録しました',{exact:true})).toBeVisible();
+ await page.locator('[data-a="settings"]').click();
+ await page.evaluate(()=>{Storage.prototype.getItem=function(){throw Error('synthetic read failure')}});
+ page.on('dialog',d=>d.accept());
+ const downloading=page.waitForEvent('download');
+ await page.locator('[data-a="rescue"]').click();
+ const file=await (await downloading).path();
+ const rescue=JSON.parse(require('node:fs').readFileSync(file,'utf8'));
+ expect(rescue.format).toBe('life-ledger-rescue-v1');
+ expect(rescue.errors.legacy).toContain('synthetic read failure');
+ expect(JSON.parse(rescue.indexed).logs[0].text).toBe('Synthetic rescue record');
+ expect(JSON.parse(rescue.working).logs[0].text).toBe('Synthetic rescue record');
+});
