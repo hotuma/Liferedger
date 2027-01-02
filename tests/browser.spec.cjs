@@ -108,3 +108,30 @@ test('explicit rescue recovery preserves pre-recovery snapshot',async({page})=>{
  await page.getByRole('button',{name:'振り返り',exact:true}).click();
  await expect(page.getByText('Synthetic recovered',{exact:true})).toBeVisible();
 });
+
+test('approved service worker update preserves saved record',async({page})=>{
+ const fs=require('node:fs');
+ const swPath=require('node:path').resolve(__dirname,'../sw.js');
+ const original=fs.readFileSync(swPath,'utf8');
+ await page.goto(url);
+ await expect(page.locator('#draft')).toBeVisible();
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+ await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+ await page.locator('#draft').fill('Synthetic update record');
+ await page.locator('[data-a="save"]').click();
+ await expect(page.getByText('記録しました',{exact:true})).toBeVisible();
+ try{
+  fs.writeFileSync(swPath,original.replace(/life-ledger-413-preview2/g,'life-ledger-413-test-update'));
+  await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
+  const button=page.getByRole('button',{name:'保存して更新',exact:true});
+  await expect(button).toBeVisible({timeout:15000});
+  page.once('dialog',d=>d.dismiss());
+  await button.click();
+  await expect(button).toBeVisible();
+  expect(await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting)).toBe(true);
+  page.once('dialog',d=>d.accept());
+  await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame()}),button.click()]);
+  await expect(page.getByText('1 件',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('ll41')).logs[0].text)).toBe('Synthetic update record');
+ }finally{fs.writeFileSync(swPath,original)}
+});
