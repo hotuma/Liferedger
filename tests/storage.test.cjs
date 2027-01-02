@@ -30,3 +30,28 @@ test('invalid snapshot stops writes',async()=>{
  assert.equal(writes.length,0);
  assert.equal(vm.runInContext('conflict',ctx),true);
 });
+
+test('failed durable write stops subsequent writes and preserves working state',async()=>{
+ const {ctx,writes}=setup(snapshot,snapshot);
+ await vm.runInContext('initStore()',ctx);
+ vm.runInContext("compareWrite=async()=>{throw Error('QuotaExceededError')};s.logs.push({id:'new'})",ctx);
+ assert.equal(await vm.runInContext('save()',ctx),false);
+ assert.equal(vm.runInContext('conflict',ctx),true);
+ assert.equal(vm.runInContext('s.logs.length',ctx),1);
+ assert.equal(writes.length,0);
+});
+test('successful durable write acknowledges completion',async()=>{
+ const {ctx,writes}=setup(snapshot,snapshot);
+ await vm.runInContext('initStore()',ctx);
+ vm.runInContext("localStorage.setItem=()=>{};s.logs.push({id:'new'})",ctx);
+ assert.equal(await vm.runInContext('save()',ctx),true);
+ assert.equal(JSON.parse(writes[0]).logs[0].id,'new');
+});
+test('legacy mirror failure does not erase durable snapshot',async()=>{
+ const {ctx,writes}=setup(snapshot,snapshot);
+ await vm.runInContext('initStore()',ctx);
+ vm.runInContext("localStorage.setItem=()=>{throw Error('quota')};s.logs.push({id:'new'})",ctx);
+ assert.equal(await vm.runInContext('save()',ctx),true);
+ assert.equal(vm.runInContext('storage',ctx),false);
+ assert.equal(JSON.parse(writes[0]).logs.length,1);
+});
