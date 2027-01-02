@@ -12,3 +12,6 @@ CI now runs all tests on the storage branch without deployment. Recovery export 
 
 ## Fourth iteration
 Restore validates basic shape and awaits commit. Guarded retry and action acknowledgement added. Service worker no longer forces activation or claims clients. Existing network-first navigation can still load new HTML; coordinated version pinning, update UI, rollback, full snapshot validation, rescue restore, quota and real-browser tests remain release blockers. Prior CI run 53309826712 succeeded; new changes unverified.
+
+## Update and rollback policy
+Existing six browser tests passed at 65afe3451df2723d20bbb2d6ea34530df2ee3786 (run 53322780262). A real waiting-worker approval/cancellation test is added; result pending. Never roll back to 4.1.1 directly after IndexedDB writes: the old app can change only the legacy mirror. Roll back by publishing a reviewed compatible build with a fresh cache identifier and the same storage schema and conflict safeguards. Preserve/export current snapshots before activation; do not restore an older backup automatically. First upgrade from the old worker, concurrent clients, update timeout, and actual rollback rehearsal remain release blockers.
