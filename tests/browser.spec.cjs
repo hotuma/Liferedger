@@ -105,6 +105,6 @@ test('explicit rescue recovery preserves pre-recovery snapshot',async({page})=>{
  const before=await page.evaluate(()=>new Promise((resolve,reject)=>{const q=indexedDB.open('life-ledger',1);q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result;const g=db.transaction('state').objectStore('state').get('before-recovery');g.onsuccess=()=>{resolve(JSON.parse(g.result));db.close()};g.onerror=()=>reject(g.error)}}));
  expect(JSON.parse(before.indexed).logs[0].text).toBe('Synthetic original');
  await page.reload();
- await page.locator('[data-a="review"]').click();
+ await page.getByRole('button',{name:'振り返り',exact:true}).click();
  await expect(page.getByText('Synthetic recovered',{exact:true})).toBeVisible();
 });
