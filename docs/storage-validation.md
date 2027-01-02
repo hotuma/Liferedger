@@ -9,3 +9,6 @@ Divergent snapshots now stop automatic writes; transaction compare-and-write and
 
 ## Third iteration
 CI now runs all tests on the storage branch without deployment. Recovery export bundles legacy, IndexedDB and working snapshots without modifying either store. Bundle is not a normal restore file. Browser tests, recovery selection and restore validation remain required; CI result not yet verified.
+
+## Fourth iteration
+Restore validates basic shape and awaits commit. Guarded retry and action acknowledgement added. Service worker no longer forces activation or claims clients. Existing network-first navigation can still load new HTML; coordinated version pinning, update UI, rollback, full snapshot validation, rescue restore, quota and real-browser tests remain release blockers. Prior CI run 53309826712 succeeded; new changes unverified.
