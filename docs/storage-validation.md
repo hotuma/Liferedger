@@ -6,3 +6,6 @@ Acceptance: migrate synthetic legacy data without deletion; compare all fields; 
 
 ## Second iteration
 Divergent snapshots now stop automatic writes; transaction compare-and-write and completion acknowledgement added. Not tested. Remaining release blockers: explicit recovery/export of both snapshots, UI success messages independent of transaction completion, fallback and quota recovery, multi-tab and restart tests, backup/restore and PWA update tests. Do not merge.
+
+## Third iteration
+CI now runs all tests on the storage branch without deployment. Recovery export bundles legacy, IndexedDB and working snapshots without modifying either store. Bundle is not a normal restore file. Browser tests, recovery selection and restore validation remain required; CI result not yet verified.
